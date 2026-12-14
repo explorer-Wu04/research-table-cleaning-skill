@@ -1,0 +1,40 @@
+{
+  "file": "demo.csv",
+  "source": "Synthetic example, demo.csv, records 1–6",
+  "policy": "One row per sample. NA is missing. No imputation or deduplication.",
+  "missing": {
+    "response": [
+      "NA"
+    ]
+  },
+  "labels": {
+    "batch": "Batch",
+    "dose": "Dose",
+    "response": "Response"
+  },
+  "units": {
+    "dose": "mg",
+    "response": "mV"
+  },
+  "mm": [
+    130,
+    85
+  ],
+  "plots": [
+    {
+      "kind": "mean",
+      "x": "batch",
+      "y": "response",
+      "title": "Response by batch",
+      "why": "Compare location and sample spread on one scale."
+    },
+    {
+      "kind": "scatter",
+      "x": "dose",
+      "y": "response",
+      "group": "batch",
+      "title": "Dose and response",
+      "why": "Positions show pairs; shape distinguishes batches."
+    }
+  ]
+}

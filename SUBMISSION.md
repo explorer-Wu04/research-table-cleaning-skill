@@ -1,52 +1,36 @@
-# 科研汇总表清洗与逐格复核
+# 科研数据可视化 · 从图上一个点回到原始记录
 
 ## 好任务
 
-同一个已发表的表格单元，转录后可能变成多行、多种单位。若只删完全相同的行，就会把换过单位的副本重复计数。若直接把非数值变为空值，又会丢掉“未检出”和“低于限值”的差别。这里解决一个具体问题：按字典把转录表还原为可分析的唯一观测，同时让复核者能查到每个值为什么保留、被排除或仍需确认。
+如果一组有三条记录、只有两次有效测量，图上的 n 应该写几？均值的误差线能否从那两行复算？同一份数据同时出现在 CSV 和 SQLite，拼接后会不会重复计数？本作品把这些问题落实到每张图的有效记录、统计口径、视觉元素和文件检查上。适用于有数据字典的实验表、调查记录及只读数据库。没有个体值的汇总表不能还原分布或计算个体级误差。
 
 ## 好作品
 
-版本 1.0.0。把本目录作为一个 Skill 安装，入口为 [SKILL.md](SKILL.md)。在有本地文件读写和 Python 3.9+ 的环境中调用“按工单清洗这份汇总表，交付结果、变更与质量报告”。Agent 阅读案例并把本次工单映射到可执行规则，脚本负责确定性转换、分组及复核。所有脚本和合成示例均随作品提供，脚本只依赖标准库，无需网络、安装包或随机种子。
+Agent 入口为 [SKILL.md](SKILL.md)。配置、统计假设、颜色与形状、异常路径、导出及维护见 [METHOD.md](METHOD.md)。在案例环境中先检查材料与合同，再以真实字段写 plan.json，运行 scripts/plot.py。Agent 负责案例特有的查询和推断、检查实际成图、撰写解释、输出完整 result.json，最后用 scripts/casecheck.py 检查结构和文件。图形脚本可单独运行，无需账号或在线服务。
 
-### 最小可运行示例
-
-从本目录执行。Windows 可将 python3 换成 python。输入是 [合成转录表](examples/data.csv)、[数据字典](examples/dictionary.md) 和 [规则配置](examples/rules.json)。输出路径必须尚不存在。
+**安装与试用**　在本目录执行以下命令。平台优先使用预装环境。以下为本地实测版本，依赖来自 PyPI，SQLite 由 Python 提供。普通 CSV、TSV 和静态 SQLite 无需 Excel 依赖。只读 xlsx 或 xls 时按需安装 openpyxl 3.1 或 xlrd 2.0 系列。默认字体 DejaVu Sans 随 Matplotlib 提供。
 
 ```sh
-python3 -B scripts/clean.py examples/data.csv examples/rules.json demo-run
-python3 -B scripts/clean.py --verify demo-run
-python3 -B scripts/selftest.py
+# 本地 Python 3.12.7，在独立环境缺少依赖时执行安装行
+python -m pip install numpy==1.26.4 pandas==2.2.2 matplotlib==3.9.2 Pillow==10.4.0
+python scripts/plot.py examples/plan.json demo-out
+python demo-out/plot.py demo-out/plan.json demo-replay
 ```
 
-**示意输出，仅来自合成示例**。清洗表中 r01 为 1.20 mg/L，r02 的 1.2e3 µg/L 与之等值，去向为 duplicate，winner 为 1。r03 保留 0。r09 和 r10 都进入冲突复核。r11 输出 25.00%，r13 输出 95% 且保留提醒。清洗表中的 _record 指向源记录号。
+**示例输入**　[demo.csv](examples/demo.csv) 是六条虚构记录。sample 是样本号，batch 是无序组别，dose 是剂量（mg），response 是响应（mV）。[plan.json](examples/plan.json) 指定缺失码 NA，按样本计数，不插补。两个输出目录都要用新路径。
 
-| 文件 | 复核方式 |
-|---|---|
-| clean.csv | 唯一可用观测，包含需提醒但允许保留的值。按 _record 关联审计表 |
-| excluded.csv | 其余行原值、处置、原因和保留行号，含待核及重复，不覆盖原表 |
-| audit.jsonl | 每条记录都有 raw、normalized、changes、key、规则定位、候选值、目标单位、flags、去向和重复关系。formula 为乘数和偏置。value 仅代表数值检查后的候选，最终可用须同时满足 action 为 keep |
-| quality.json | 总量、逐列缺失分子与分母、字段编辑、按指标的处置与告警。edited 含待核候选的规范化，conversions 计实际执行过倍率、偏置或单位变更的数值，不含纯别名替换。告警可重叠 |
-| raw.bin、rules.json、clean.py、run.json | 输入原始字节、配置与程序副本、文件哈希和版本。上游若做过展开，还须保留真正源文件和适配脚本。运行期快照不随作品提交 |
-
-### 数据字典与参数
-
-复制示例配置后逐项对照来源，不要用示例数值替代实际规则。输入须为每行一个指标值的矩形长表。宽表与多表的适配及结果回写见 [复核指南](references/checks.md)。
-
-| 参数 | 含义 |
-|---|---|
-| source、format、encoding、delimiter | 来源与版本定位。默认 CSV、utf-8-sig、逗号。支持 tsv、json 数组与 jsonl，JSON 字段须为字符串、有限数或 null。推荐数值原串 |
-| key、metric、value、unit | 复合键字段列表必须含指标。后三项分别指定指标列、值列、单位列。无量纲也要按字典显式表示 |
-| fields | 按列配置。ops 顺序执行 trim、space（压缩空白）、casefold、nfkc、minus 中选定的步骤，再按 map 做精确别名映射。非测值与单位列可用 missing 字符串列表、required 布尔值、allowed 白名单或 date 的 strptime 格式。日期输出 ISO 格式，未声明时区不推断 |
-| missing | 规范化后精确词元到缺失原因的映射，指标内规则优先。空白始终缺失。原始特殊码若会在规范化时碰撞，先用适配脚本标识。未定义的限定数值保留原串并标记 |
-| metrics | 每个指标给 ref 来源、target、units。原单位映到乘数 a 或 [a,b]，目标值为原值乘 a 加 b。数值参数建议写字符串。decimal 可设为逗号。bounds 是硬界限，warn 为软提醒，均为目标单位下闭区间，null 代表该侧不限 |
-| compare、conflict | compare 指除键外必须一致的规范上下文字段列表。默认 review 只自动合并上下文相同、全部有效且数值精确相等的组，按输入顺序取首条。仅工单许可时用 unique_valid 在有无效行但有效值唯一时保留首个有效行。全无效、异值或上下文冲突都不强选 |
-
-数值运算使用 Decimal，精度上限 128 位，非精确运算报错。空表、重复表头、行宽错误、解码失败、缺列、输出目录已存在或权限不足时返回非零及错误信息。确认源编码和表结构、换可写新目录后复跑。全缺失只输出表头和完整排除记录，不能解释为测量值均为零。数据一次载入内存，适合可装入内存的汇总表。大文件先按完整键分区，禁止分块独立去重。复杂单位、OCR、日期时区转换、跨列逻辑与工单专属排序要在适配脚本中显式完成。
-
-验证器重跑并核对文件哈希、原始行覆盖、互斥分区、唯一键、重复指向和报告。案例交付检查可执行 `python3 scripts/check_result.py /input/case.json /app/output/result.json --files 清洗文件名`，文件名换成实际相对路径。常见顶层 schema、字段列表与映射可自动读取，复杂契约用 --keys 后接逐个必需字段名。该检查只覆盖顶层、有限数和指定文件，嵌套约束与领域正确性仍须逐项复核。变更规则时更新来源、版本和合成测试，重跑后按源定位比较差异。
+**示例输出，非正式案例**　demo-out/F01/figure.png 展示均值与样本标准差，F02 为按组设形状和颜色的散点图。两个目录均有 PDF、SVG、灰度预览、图注与 audit.json。run.json 的状态为 review，因为 issues.csv 保留了一条缺失事件。两图有效样本量均为 5。A 组 3 条，均值 5 mV，SD 2 mV。B 组 2 条，均值 8 mV，SD 约 2.828 mV。F01 的第二个 marks 项引用记录 4 和 6，回查得到 6 和 10 mV。第 5 条仍在 clean.csv 中。这里的差异只描述示例样本。
 
 ## 好效果
 
-在同一份 16 行合成数据上，按全行精确相等去重移除 0 行。按字典规范组名、换算单位后，识别出 2 个重复键组。其中 1 组等值，移除 1 个副本，另 1 组的 2 条冲突记录均留待复核。全表最终为 5 条保留、1 条重复、10 条隔离，合计 16。4 个缺失标记各有独立原因。上述对照只说明这份样例中两种去重规则的差异。
+**可复算的对照**　在同一份示例上比较两种计数。按 batch 执行 size 得到 A=3、B=3。把 response 的 NA 按配置读为空后对该列 count 得到 A=3、B=2。前一口径适合统计入组数，若直接用于响应均值的图注就会多算 1 条。以下命令可自行核对。
 
-scripts/selftest.py 还会在临时目录改写已生成的报告，确认复核器能识别不一致。该测试不替代正式案例。平台负责基础 Agent 与加载 Skill 的重复对照，未在本地估算正式分数、耗时改善或准确率。
+```sh
+python -c "import pandas as pd; d=pd.read_csv('examples/demo.csv'); print(d.groupby('batch').response.agg(['size','count','mean','std']))"
+```
+
+**验证范围**　本地将示例扩展到七种图，使用快照和随附代码重跑，逐图比较 audit.json 均一致。另用模拟 SQLite 表检查中文日期列、无效字符串、折线断点及非正数对数轴拦截。对临时副本更改图注，哈希检查能定位被改文件。这些检查针对本工具行为。平台保留正式案例与基础 Agent 对照，尚无据此估算的质量增幅、效率增幅或平台分数。
+
+**复用和维护**　当前接口 v1。添加图型时同时扩展字段解析、统计与绘图、元素回读、图注、来源索引和异常测试。回归检查包括每组有效 n、来源键、分箱边界、单位、图形范围、导出尺寸、灰度和重复执行。默认配置可复制修改，图型配色与线型集中在 plot.py 开头。示例不包含正式数据。任何修改都应重新生成完整目录，勿手工修改哈希覆盖的文件。
+
+图件检查方法参考 Kassis T., Agarwal V., He Y., Patel D., Brueckner A. M. (2026). [Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents](https://arxiv.org/abs/2609.00065) 及其 scientific-visualization 技能。本文配套脚本独立编写。
