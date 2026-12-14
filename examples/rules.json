@@ -1,0 +1,20 @@
+{
+  "source":"Synthetic example, dictionary.md, sections A and B",
+  "format":"csv",
+  "key":["arm","metric"],
+  "metric":"metric","value":"value","unit":"unit",
+  "conflict":"review",
+  "fields":{
+    "arm":{"ops":["trim","casefold"]},
+    "metric":{"ops":["trim"]},
+    "unit":{"ops":["trim"],"map":{"µg/L":"μg/L"}},
+    "value":{"ops":["trim","nfkc","minus"]}
+  },
+  "missing":{"ND":"not_detected","-999":"not_recorded","":"blank"},
+  "metrics":{
+    "conc":{"target":"mg/L","units":{"mg/L":"1","μg/L":"0.001"},
+            "bounds":["0",null],"missing":{"<0.1":"below_limit"},"ref":"dictionary.md A"},
+    "rate":{"target":"%","units":{"%":"1","fraction":"100"},
+            "bounds":["0","100"],"warn":["0","90"],"ref":"dictionary.md B"}
+  }
+}

@@ -1,0 +1,17 @@
+cell,arm,metric,value,unit
+r01, A ,conc,1.20,mg/L
+r02,a,conc,1.2e3,µg/L
+r03,B,conc,0,mg/L
+r04,C,conc,ND,mg/L
+r05,D,conc,-999,mg/L
+r06,E,conc,<0.1,mg/L
+r07,F,conc,3,?
+r08,G,conc,−1,mg/L
+r09,H,conc,8,mg/L
+r10,H,conc,9,mg/L
+r11,I,rate,0.25,fraction
+r12,J,rate,102,%
+r13,K,rate,95,%
+r14,,rate,50,%
+r15,L,rate,２.５E１,%
+r16,M,conc,,mg/L
